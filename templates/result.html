@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <title>'{{ category }}' 실시간 뉴스 AI 리포트</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        body { background-color: #f8f9fa; font-family: 'Pretendard', sans-serif; }
+        .navbar-brand { font-weight: 700; color: #2563eb !important; }
+        .card { border: none; border-radius: 16px; box-shadow: 0 4px 20px rgba(0,0,0,0.05); }
+        .badge-tone { background-color: #eff6ff; color: #1d4ed8; font-weight: 600; padding: 6px 12px; border-radius: 20px; }
+        .news-item { transition: transform 0.2s; }
+        .news-item:hover { transform: translateY(-3px); }
+
+        /* 챗봇 말풍선 */
+        .bot-bubble { max-width: 85%; font-size: 0.95rem; line-height: 1.65; animation: bubbleIn .35s ease-out; }
+        .bot-bubble p { margin: 0 0 .35rem 0; }
+        .bot-bubble p:last-child { margin-bottom: 0; }
+        .bot-bubble strong { color: #1d4ed8; background: linear-gradient(transparent 60%, #dbeafe 60%); }
+        .bot-bubble ul, .bot-bubble ol { margin: .25rem 0 0 0; padding-left: 1.2rem; }
+        .user-bubble { animation: bubbleIn .25s ease-out; }
+        .typing-cursor::after { content: '▍'; color: #2563eb; margin-left: 1px; animation: blink .8s steps(1) infinite; }
+        @keyframes bubbleIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+        @keyframes blink { 50% { opacity: 0; } }
+    </style>
+</head>
+<body>
+
+    <!-- 네비게이션바 -->
+    <nav class="navbar navbar-expand-lg navbar-light bg-white shadow-sm mb-4">
+        <div class="container">
+            <a class="navbar-brand" href="{{ url_for('index') }}"><i class="fa-solid fa-robot me-2"></i>News AI Summary</a>
+            <div class="d-flex">
+                <a href="{{ url_for('index') }}" class="btn btn-outline-primary btn-sm rounded-pill px-3"><i class="fa-solid fa-arrow-left me-1"></i> 다른 검색하기</a>
+            </div>
+        </div>
+    </nav>
+
+    <div class="container pb-5">
+        <!-- 상단 헤더 -->
+        <div class="text-center mb-4">
+            <h2 class="fw-bold text-dark"><i class="fa-solid fa-magnifying-glass-chart text-primary me-2"></i>'{{ category }}' 실시간 뉴스 AI 분석 리포트</h2>
+            <p class="text-muted">구글 뉴스 실시간 데이터를 기반으로 Gemini AI가 입체적으로 분석한 결과입니다.</p>
+        </div>
+
+        <!-- AI 심층 요약 & 트렌드 카드 -->
+        <div class="card p-4 mb-4">
+            <div class="d-flex justify-content-between align-items-center mb-4 pb-2 border-bottom">
+                <h4 class="fw-bold text-primary m-0"><i class="fa-solid fa-brain me-2"></i>Gemini AI 심층 분석 결과</h4>
+                <span class="badge-tone"><i class="fa-solid fa-wand-magic-sparkles me-1"></i>AI 분석 완료</span>
+            </div>
+
+            <!-- AI 텍스트 HTML 렌더링 영역 -->
+            <div id="summary-content" class="ai-content-area">
+                {{ summary | safe }}
+            </div>
+        </div>
+
+        <!-- 🤖 이슈 Q&A 챗봇 섹션 -->
+        <div class="card p-4 mb-4 shadow-sm">
+            <h4 class="fw-bold text-primary mb-2"><i class="fa-solid fa-comments me-2"></i>이슈 Q&A 챗봇에게 물어보기</h4>
+            <p class="text-muted small">위 요약 내용이나 뉴스에 대해 궁금한 점을 자유롭게 질문해 보세요!</p>
+            
+            <!-- 대화 내용이 쌓이는 박스 -->
+            <div id="chat-box" class="border rounded p-3 mb-3 bg-light" style="height: 280px; overflow-y: auto;">
+                <div class="text-muted small text-center my-2">👋 안녕하세요! 뉴스 내용 중 이해가 안 가거나 더 궁금한 점이 있다면 무엇이든 물어보세요.</div>
+            </div>
+            
+            <!-- 질문 입력 및 전송 영역 -->
+            <div class="input-group">
+                <input type="text" id="user-question" class="form-control" placeholder="예: 이 이슈와 관련된 경제적 파급효과는 뭐야?" onkeypress="if(event.key === 'Enter') sendQuestion();">
+                <button class="btn btn-primary px-4" type="button" onclick="sendQuestion()"><i class="fa-solid fa-paper-plane me-1"></i> 전송</button>
+            </div>
+        </div>
+
+        <!-- AI가 참고한 원문 뉴스 (TOP 3) -->
+        <div class="card p-4">
+            <h4 class="fw-bold text-secondary mb-3"><i class="fa-solid fa-newspaper me-2"></i>AI가 참고한 실시간 원문 뉴스 (TOP 3)</h4>
+            <div class="list-group list-group-flush">
+                {% for news in news_list %}
+                <div class="list-group-item news-item py-3 px-3 mb-2 rounded border bg-white shadow-sm">
+                    <h5 class="mb-1"><a href="{{ news.link }}" target="_blank" class="text-decoration-none fw-bold text-dark">{{ news.title }}</a></h5>
+                    <p class="mb-2 text-muted small">{{ news.content[:150] }}...</p>
+                    <span class="badge bg-light text-secondary border"><i class="fa-regular fa-clock me-1"></i>{{ news.description }}</span>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+
+    <!-- 챗봇 비동기 통신 자바스크립트 -->
+    <script>
+        // 답변 HTML을 한 글자씩 타이핑하듯 보여주는 효과 (굵게·줄바꿈 서식 유지)
+        function typeHTML(el, html, onTick, onDone) {
+            el.innerHTML = html;
+            const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+            const nodes = [];
+            while (walker.nextNode()) nodes.push(walker.currentNode);
+            const texts = nodes.map(n => n.nodeValue);
+            nodes.forEach(n => n.nodeValue = '');
+            const total = texts.reduce((sum, t) => sum + t.length, 0);
+            const step = Math.max(1, Math.ceil(total / 100));   // 약 2초 안에 끝나도록 속도 조절
+            let ni = 0, ci = 0;
+            el.classList.add('typing-cursor');
+            const timer = setInterval(() => {
+                let left = step;
+                while (left > 0 && ni < nodes.length) {
+                    const take = Math.min(left, texts[ni].length - ci);
+                    ci += take; left -= take;
+                    nodes[ni].nodeValue = texts[ni].slice(0, ci);
+                    if (ci >= texts[ni].length) { ni++; ci = 0; }
+                }
+                onTick();
+                if (ni >= nodes.length) {
+                    clearInterval(timer);
+                    el.classList.remove('typing-cursor');
+                    if (onDone) onDone();
+                }
+            }, 20);
+        }
+
+        async function sendQuestion() {
+            const inputField = document.getElementById('user-question');
+            const chatBox = document.getElementById('chat-box');
+            const question = inputField.value.trim();
+
+            if (!question) return;
+
+            // 요약된 HTML 컨텍스트를 텍스트 형태로 안전하게 추출
+            const summaryContext = document.getElementById('summary-content').innerText;
+
+            // 1. 유저 질문 화면에 추가 (textContent 로 넣어 HTML 삽입 방지)
+            const userRow = document.createElement('div');
+            userRow.className = 'd-flex justify-content-end mb-2';
+            const userBubble = document.createElement('div');
+            userBubble.className = 'bg-primary text-white rounded p-2 px-3 shadow-sm user-bubble';
+            userBubble.style.cssText = 'max-width: 75%; font-size: 0.95rem;';
+            userBubble.textContent = question;
+            userRow.appendChild(userBubble);
+            chatBox.appendChild(userRow);
+
+            inputField.value = '';
+            chatBox.scrollTop = chatBox.scrollHeight;
+
+            // 2. 로딩 메시지 추가
+            const loadingId = 'loading-' + Date.now();
+            chatBox.insertAdjacentHTML('beforeend', `
+                <div id="${loadingId}" class="d-flex justify-content-start mb-2">
+                    <div class="bg-white text-dark border rounded p-2 px-3 shadow-sm text-muted" style="font-size: 0.95rem;">
+                        <i class="fa-solid fa-spinner fa-spin me-1"></i> AI가 답변을 생각 중입니다...
+                    </div>
+                </div>`);
+            chatBox.scrollTop = chatBox.scrollHeight;
+
+            try {
+                // 3. 백엔드(`/chat`)로 POST 요청 전송
+                const response = await fetch('/chat', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ question: question, context: summaryContext })
+                });
+
+                const data = await response.json();
+
+                // 로딩 메시지 제거
+                document.getElementById(loadingId).remove();
+
+                // 4. AI 답변: 서식(굵게·줄바꿈)이 적용된 HTML을 타이핑 효과로 표시
+                const row = document.createElement('div');
+                row.className = 'd-flex justify-content-start mb-2';
+                const bubble = document.createElement('div');
+                bubble.className = 'bg-white text-dark border rounded p-2 px-3 shadow-sm bot-bubble';
+                const icon = document.createElement('i');
+                icon.className = 'fa-solid fa-robot text-primary me-1';
+                const body = document.createElement('div');
+                bubble.appendChild(icon);
+                bubble.appendChild(body);
+                row.appendChild(bubble);
+                chatBox.appendChild(row);
+
+                const html = data.answer_html || ('<p>' + String(data.answer || '').replace(/</g, '&lt;').replace(/\n/g, '<br>') + '</p>');
+                typeHTML(body, html, () => { chatBox.scrollTop = chatBox.scrollHeight; });
+            } catch (error) {
+                const loadingEl = document.getElementById(loadingId);
+                if (loadingEl) loadingEl.remove();
+                chatBox.insertAdjacentHTML('beforeend', `
+                    <div class="d-flex justify-content-start mb-2">
+                        <div class="bg-danger text-white rounded p-2 px-3 shadow-sm" style="font-size: 0.95rem;">
+                            통신 오류가 발생했습니다. 다시 시도해 주세요.
+                        </div>
+                    </div>`);
+            }
+            chatBox.scrollTop = chatBox.scrollHeight;
+        }
+    </script>
+
+</body>
+</html>
