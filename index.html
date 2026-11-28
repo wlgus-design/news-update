@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <title>실시간 뉴스 요약 서비스 - 홈</title>
+    <style>
+        body { font-family: 'Malgun Gothic', sans-serif; max-width: 650px; margin: 40px auto; padding: 20px; background-color: #f4f6f9; text-align: center; }
+        .header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; background: white; padding: 10px 20px; border-radius: 8px; box-shadow: 0 2px 5px rgba(0,0,0,0.05); }
+        .card { background: white; padding: 25px; border-radius: 12px; box-shadow: 0 4px 10px rgba(0,0,0,0.1); margin-bottom: 15px; }
+        .search-box { display: flex; justify-content: center; gap: 8px; margin-bottom: 15px; }
+        input[type="text"] { width: 65%; padding: 12px; font-size: 16px; border: 1px solid #ccc; border-radius: 6px; }
+        
+        select { padding: 10px; font-size: 14px; border: 1px solid #ccc; border-radius: 6px; background: #fff; }
+        .btn-search { padding: 12px 18px; font-size: 16px; background-color: #4285F4; color: white; border: none; border-radius: 6px; cursor: pointer; }
+        .btn-search:hover { background-color: #3367D6; }
+        
+        .btn-group { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 15px; }
+        .btn-cat { padding: 8px 16px; font-size: 14px; background-color: #e0e0e0; border: none; border-radius: 20px; cursor: pointer; transition: background 0.2s; }
+        .btn-cat:hover { background-color: #d0d0d0; }
+        
+        .custom-chip { display: inline-flex; align-items: center; background-color: #e2e8f0; border-radius: 20px; overflow: hidden; font-size: 14px; }
+        .chip-text { padding: 8px 4px 8px 14px; cursor: pointer; }
+        .chip-text:hover { background-color: #cbd5e1; }
+        .chip-delete { padding: 8px 12px 8px 4px; cursor: pointer; color: #e53e3e; font-weight: bold; }
+        .chip-delete:hover { background-color: #feb2b2; }
+
+        .btn-add { padding: 8px 14px; font-size: 14px; background-color: #34a853; color: white; border: none; border-radius: 20px; cursor: pointer; }
+        .btn-add:hover { background-color: #2c8e45; }
+
+        /* 검색 기록 및 트렌드 영역 스타일 */
+        .history-section { text-align: left; background: #fff; padding: 20px; border-radius: 12px; box-shadow: 0 4px 10px rgba(0,0,0,0.1); margin-top: 15px; }
+        .history-section h3 { font-size: 15px; color: #333; margin-bottom: 8px; margin-top: 0; }
+        .tag-list { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 15px; }
+        .tag-item { background: #f1f3f5; padding: 5px 12px; border-radius: 15px; font-size: 13px; color: #495057; cursor: pointer; text-decoration: none; }
+        .tag-item:hover { background: #e9ecef; color: #1a73e8; }
+        
+        /* ⭐️ 실시간 인기 검색어 세로 순위형 스타일 */
+        .popular-ranking-list { margin: 0; padding-left: 20px; font-size: 14px; line-height: 1.8; }
+        .popular-ranking-list li { color: #333; cursor: pointer; margin-bottom: 4px; }
+        .popular-ranking-list li:hover { color: #1a73e8; text-decoration: underline; font-weight: bold; }
+        
+        /* 맞춤형 추천 배너 */
+        .recommend-box { margin-top: 15px; background: #eef9ff; border: 1px solid #bce0fd; padding: 15px; border-radius: 8px; text-align: left; }
+        .recommend-box h4 { margin: 0 0 6px 0; color: #1a73e8; font-size: 14px; }
+        .recommend-box p { margin: 0 0 10px 0; font-size: 13px; color: #333; }
+        .rec-btn-group { display: flex; gap: 8px; }
+        .btn-rec-view { padding: 5px 10px; background-color: #1a73e8; color: white; border: none; border-radius: 4px; font-size: 12px; cursor: pointer; }
+        .btn-rec-change { padding: 5px 10px; background-color: #e0e0e0; color: #333; border: none; border-radius: 4px; font-size: 12px; cursor: pointer; }
+
+        /* 로딩 스피너 */
+        #loading { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(255,255,255,0.8); z-index: 999; align-items: center; justify-content: center; flex-direction: column; }
+        .spinner { border: 6px solid #f3f3f3; border-top: 6px solid #4285F4; border-radius: 50%; width: 50px; height: 50px; animation: spin 1s linear infinite; margin-bottom: 15px; }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <span>👋 환영합니다, <strong>{{ user_id }}</strong>님!</span>
+        <a href="/logout" style="color: #e53e3e; text-decoration: none; font-size: 14px;">로그아웃</a>
+    </div>
+
+    <div class="card">
+        <h1>📰 AI 실시간 뉴스 요약 서비스</h1>
+        <p>관심 있는 키워드를 검색하고 원하는 요약 말투를 선택해 보세요.</p>
+        
+        <form id="searchForm" action="/result" method="POST" onsubmit="showLoading()">
+            <div class="search-box">
+                <input type="text" id="keywordInput" name="keyword" placeholder="예: 인공지능, 경제, 손흥민...">
+                <select name="tone">
+                    <option value="general">📊 일반 표준 요약</option>
+                    <option value="student">🎓 대학생 리포트체</option>
+                    <option value="expert">💼 경제/시사 전문가톤</option>
+                    <option value="kids">👶 초등학생 눈높이</option>
+                </select>
+                <button type="submit" class="btn-search">검색</button>
+            </div>
+            
+            <div class="btn-group" id="keywordButtons">
+                <button type="button" class="btn-cat" onclick="submitKeyword('경제')">경제</button>
+                <button type="button" class="btn-cat" onclick="submitKeyword('인공지능')">인공지능</button>
+                <button type="button" class="btn-cat" onclick="submitKeyword('뷰티')">뷰티</button>
+                <button type="button" class="btn-cat" onclick="submitKeyword('영화')">영화</button>
+                <button type="button" class="btn-add" onclick="addCustomKeyword()">+ 키워드 추가</button>
+            </div>
+        </form>
+
+        <div class="recommend-box">
+            <h4>💡 맞춤형 AI 추천 뉴스 헤드라인</h4>
+            <p>최근 <span style="font-weight: bold; color: #1a73e8;">{{ recommendation.fav }}</span> 분야를 많이 보셨네요! 관련 주제인 <span id="recTopic" style="font-weight: bold; color: #1a73e8;">{{ recommendation.topic }}</span> 뉴스는 어떠세요?</p>
+            <div class="rec-btn-group">
+                <button type="button" class="btn-rec-view" onclick="searchRecommendation()">계속 보기</button>
+                <button type="button" class="btn-rec-change" onclick="changeRecommendation()">다른 주제 추천</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="history-section">
+        <h3>⏱️ 나의 최근 검색어</h3>
+        <div class="tag-list">
+            {% if recent_searches %}
+                {% for item in recent_searches %}
+                    <span class="tag-item" onclick="submitKeyword('{{ item }}')">#{{ item }}</span>
+                {% endfor %}
+            {% else %}
+                <span style="font-size: 13px; color: #888;">최근 검색 기록이 없습니다.</span>
+            {% endif %}
+        </div>
+
+        <h3>🔥 실시간 인기 검색어 TOP 5</h3>
+        {% if popular_searches %}
+            <!-- ⭐️ 세로 순위형 리스트 적용 -->
+            <ol class="popular-ranking-list">
+                {% for item in popular_searches %}
+                    <li onclick="submitKeyword('{{ item }}')">{{ item }}</li>
+                {% endfor %}
+            </ol>
+        {% else %}
+            <span style="font-size: 13px; color: #888; display: block; padding-left: 5px;">아직 집계된 인기 검색어가 없습니다.</span>
+        {% endif %}
+    </div>
+
+    <!-- 로딩 오버레이 -->
+    <div id="loading">
+        <div class="spinner"></div>
+        <h3>AI가 뉴스를 분석하고 있습니다...</h3>
+        <p>잠시만 기다려 주세요 (약 1분 소요)</p>
+    </div>
+
+    <script>
+        const alternateTopics = [
+            "글로벌 증시 및 금리 전망",
+            "차세대 생성형 AI 서비스 동향",
+            "국내 친환경 신재생 에너지",
+            "최신 문화 예술 및 독립영화 개봉 소식",
+            "스타트업 투자 유치 및 유니콘 기업 소식"
+        ];
+
+        function changeRecommendation() {
+            const randomIndex = Math.floor(Math.random() * alternateTopics.length);
+            document.getElementById('recTopic').innerText = alternateTopics[randomIndex];
+        }
+
+        function searchRecommendation() {
+            const topic = document.getElementById('recTopic').innerText;
+            submitKeyword(topic);
+        }
+
+        window.onload = function() {
+            renderCustomKeywords();
+        };
+
+        function submitKeyword(keyword) {
+            const input = document.getElementById('keywordInput');
+            input.value = keyword;
+            showLoading();
+            document.getElementById('searchForm').submit();
+        }
+
+        function addCustomKeyword() {
+            const newKeyword = prompt("즐겨찾기에 추가할 키워드를 입력하세요:");
+            if (newKeyword && newKeyword.trim() !== "") {
+                const trimmed = newKeyword.trim();
+                let customKeywords = JSON.parse(localStorage.getItem('customKeywords_{{ user_id }}') || '[]');
+                
+                if (!customKeywords.includes(trimmed)) {
+                    customKeywords.push(trimmed);
+                    localStorage.setItem('customKeywords_{{ user_id }}', JSON.stringify(customKeywords));
+                }
+                renderCustomKeywords();
+            }
+        }
+
+        function renderCustomKeywords() {
+            const container = document.getElementById('keywordButtons');
+            const existingCustom = container.querySelectorAll('.custom-chip');
+            existingCustom.forEach(el => el.remove());
+
+            let customKeywords = JSON.parse(localStorage.getItem('customKeywords_{{ user_id }}') || '[]');
+            const addButton = container.querySelector('.btn-add');
+
+            customKeywords.forEach(kw => {
+                const chip = document.createElement('div');
+                chip.className = 'custom-chip';
+                
+                const textSpan = document.createElement('span');
+                textSpan.className = 'chip-text';
+                textSpan.innerText = kw;
+                textSpan.onclick = function() {
+                    submitKeyword(kw);
+                };
+
+                const deleteSpan = document.createElement('span');
+                deleteSpan.className = 'chip-delete';
+                deleteSpan.innerText = '×';
+                deleteSpan.title = '삭제';
+                deleteSpan.onclick = function(e) {
+                    e.stopPropagation();
+                    removeCustomKeyword(kw);
+                };
+
+                chip.appendChild(textSpan);
+                chip.appendChild(deleteSpan);
+                container.insertBefore(chip, addButton);
+            });
+        }
+
+        function removeCustomKeyword(keyword) {
+            let customKeywords = JSON.parse(localStorage.getItem('customKeywords_{{ user_id }}') || '[]');
+            customKeywords = customKeywords.filter(k => k !== keyword);
+            localStorage.setItem('customKeywords_{{ user_id }}', JSON.stringify(customKeywords));
+            renderCustomKeywords();
+        }
+
+        function showLoading() {
+            const inputVal = document.getElementById('keywordInput').value;
+            if(!inputVal) {
+                alert("검색어를 입력하거나 키워드 버튼을 눌러주세요!");
+                event.preventDefault();
+                return;
+            }
+            document.getElementById('loading').style.display = 'flex';
+        }
+    </script>
+</body>
+</html>

@@ -1,0 +1,6 @@
+Flask
+gunicorn
+python-dotenv
+markdown
+beautifulsoup4
+google-genai
